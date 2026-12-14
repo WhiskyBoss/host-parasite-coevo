@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>寄主—寄生蟲 Red Queen Host–Parasite Coevolution</title>
+<style>
+:root{--bg:#150f18;--panel:#201625;--panel2:#2a1c31;--ink:#f4eaf6;--mut:#c2a8c9;--acc:#ff5c8a;--acc2:#4cc2ff;--ok:#5fd68b;--line:#3d2a47}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;background:radial-gradient(1000px 500px at 85% -10%,#3d1730,var(--bg));color:var(--ink);line-height:1.55}
+header{padding:28px 20px 8px;max-width:1180px;margin:auto}h1{margin:0;font-size:clamp(25px,5vw,40px)}h1 span{color:var(--acc)}
+.sub{color:var(--mut);max-width:880px}.wrap{max-width:1180px;margin:auto;padding:14px 20px 30px;display:grid;grid-template-columns:320px 1fr;gap:16px}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card h2{margin:0 0 10px;font-size:17px}.card h3{margin:14px 0 6px;font-size:14px;color:var(--acc)}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 2px}label b{color:var(--ink);float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc)}select{width:100%;padding:8px;border-radius:8px;background:#180f1e;color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}button{flex:1;padding:10px 8px;border-radius:10px;border:1px solid var(--line);background:#352040;color:var(--ink);cursor:pointer;font-size:14px}button:hover{border-color:var(--acc)}button.primary{background:var(--acc);color:#33051a;font-weight:700;border:none}
+canvas{width:100%;height:auto;display:block;background:#120a16;border-radius:12px;border:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-top:12px}
+.stat{background:#180f1e;border:1px solid var(--line);border-radius:12px;padding:10px}.stat .k{font-size:12px;color:var(--mut)}.stat .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mut)}footer{max-width:1180px;margin:auto;padding:0 20px 34px;color:var(--mut);font-size:13px}
+.badge{display:inline-block;padding:1px 8px;border-radius:99px;border:1px solid var(--acc);color:var(--acc);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:center}
+.legend span{display:inline-block;margin-right:14px;font-size:13px}.dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:5px}
+</style>
+</head>
+<body>
+<header>
+<h1>寄主—寄生蟲 <span>Red Queen</span> 共同演化</h1>
+<p class="sub">「你必須不停地奔跑，才能留在原地。」寄生蟲追蹤常見的寄主基因型，於是稀有寄主占便宜、變常見後又被追上——頻率依賴選擇驅動永無止境的基因型循環。比較兩種經典遺傳架構：<b>匹配等位基因（matching-allele）</b>與<b>基因對基因（gene-for-gene）</b>。 <span class="badge">教學模型・示意</span></p>
+</header>
+<div class="wrap">
+<section class="card">
+<h2>🎛️ 參數控制</h2>
+<label>遺傳架構</label>
+<select id="inModel">
+<option value="MA" selected>匹配等位基因 Matching-Allele</option>
+<option value="GFG">基因對基因 Gene-for-Gene</option>
+</select>
+<label>毒力代價 v（被感染寄主適應度損失）<b id="vV">0.60</b></label><input id="inV" type="range" min="0" max="0.95" step="0.05" value="0.6">
+<label>寄生蟲感染收益 b（MA）<b id="vB">0.80</b></label><input id="inB" type="range" min="0" max="2" step="0.05" value="0.8">
+<label>寄主抗性代價 c<sub>H</sub>（GFG）<b id="vCH">0.10</b></label><input id="inCH" type="range" min="0" max="0.6" step="0.02" value="0.1">
+<label>寄生蟲毒力代價 c<sub>P</sub>（GFG）<b id="vCP">0.15</b></label><input id="inCP" type="range" min="0" max="0.6" step="0.02" value="0.15">
+<label>突變率 μ（雙向）<b id="vMu">0.000</b></label><input id="inMu" type="range" min="0" max="0.05" step="0.001" value="0">
+<label>寄生蟲世代倍速（每寄主世代）<b id="vK">3</b></label><input id="inK" type="range" min="1" max="10" step="1" value="3">
+<label>初始寄主頻率 x₀<b id="vX0">0.70</b></label><input id="inX0" type="range" min="0.05" max="0.95" step="0.05" value="0.7">
+<label>初始寄生蟲頻率 y₀<b id="vY0">0.30</b></label><input id="inY0" type="range" min="0.05" max="0.95" step="0.05" value="0.3">
+<div class="row"><button class="primary" id="btnPlay">▶ 演化</button><button id="btnStep">+50 代</button><button id="btnReset">↺ 重置</button></div>
+<h3>感染矩陣（示意）</h3>
+<div id="matrixWrap"></div>
+<p class="note" id="modelNote"></p>
+</section>
+<section>
+<div class="card">
+<h2>👑 Red Queen 循環 <span class="note" id="genLabel">第 0 代</span></h2>
+<p class="legend"><span><i class="dot" style="background:#ff5c8a"></i><span id="legX">寄主 H1 頻率 x</span></span><span><i class="dot" style="background:#4cc2ff"></i><span id="legY">寄生蟲 P1 頻率 y</span></span><span><i class="dot" style="background:#5fd68b"></i>感染盛行率</span></p>
+<div class="grid2">
+<div><canvas id="cvTime" width="640" height="420"></canvas><p class="note">時間序列：注意寄生蟲峰值<b>落後</b>寄主峰值——追趕者永遠慢半拍，這正是負頻率依賴選擇的簽名。</p></div>
+<div><canvas id="cvPhase" width="440" height="420"></canvas><p class="note">相位圖（x–y）：閉合軌道＝持續循環；螺旋內縮＝趨向平衡；衝向邊界＝固定／喪失多型性。</p></div>
+</div>
+<div class="stats">
+<div class="stat"><div class="k">寄主 x</div><div class="v" id="stX">–</div></div>
+<div class="stat"><div class="k">寄生蟲 y</div><div class="v" id="stY">–</div></div>
+<div class="stat"><div class="k">感染盛行率</div><div class="v" id="stPrev">–</div></div>
+<div class="stat"><div class="k">循環週期（代）</div><div class="v" id="stPeriod">–</div></div>
+<div class="stat"><div class="k">x 振幅</div><div class="v" id="stAmp">–</div></div>
+<div class="stat"><div class="k">最佳落後（代）</div><div class="v" id="stLag">–</div></div>
+</div>
+<p class="note" id="verdict"></p>
+</div>
+<div class="card" style="margin-top:16px">
+<h2>🔬 實驗建議</h2>
+<p class="note">① MA 模型 μ=0 時循環接近中性（振幅由初始條件決定、永不衰減）；把 μ 拉高，突變把頻率拉向 0.5，循環被阻尼至平衡——這正是教科書 MA 模型的已知性質。② 切換 GFG：抗性與毒力都有代價時，系統常趨向內部平衡或邊界固定——與 MA 的永恆追逐形成對比。③ 提高寄生蟲倍速：追趕更緊、週期縮短。④ 把 v 拉到 0：寄主不再受選擇，循環崩解。所有數值皆為教學示意參數。</p>
+</div>
+</section>
+</div>
+<footer>
+<p><b>免責聲明：</b>本網站為非營利教育用途之教學模型／示意模擬，單一位點、單倍體、確定性選擇的簡化模型不代表任何真實寄主—寄生蟲系統（如蝸牛—吸蟲、水蚤—細菌）的實測動態，亦不構成醫學或防疫建議。參數皆為範例。</p>
+</footer>
+<script>
+"use strict";
+function clamp(x,lo,hi){return x<lo?lo:(x>hi?hi:x);}
+/* Matching-allele: x=freq H1, y=freq P1; parasite infects matching host.
+   wH1=1-v*y, wH2=1-v*(1-y); wP1=1+b*x, wP2=1+b*(1-x) (baseline survival 1) */
+function fitnessMA(x,y,p){
+  var v=p.v==null?0.6:p.v,b=p.b==null?0.8:p.b;
+  return{wH:[1-v*y,1-v*(1-y)],wP:[1+b*x,1+b*(1-x)]};
+}
+/* Gene-for-gene: x=freq resistant R, y=freq virulent V.
+   R infected only by V; r infected by both. V infects all (cost cP), avirulent only r (freq 1-x).
+   Parasite baseline survival eps avoids zero fitness. */
+function fitnessGFG(x,y,p){
+  var v=p.v==null?0.6:p.v,cH=p.cH==null?0.1:p.cH,cP=p.cP==null?0.15:p.cP,eps=p.eps==null?0.05:p.eps;
+  return{wH:[(1-cH)*(1-v*y),1-v],wP:[eps+(1-eps)*(1-cP),eps+(1-eps)*(1-x)]};
+}
+function fitness(x,y,p){return p.model==="GFG"?fitnessGFG(x,y,p):fitnessMA(x,y,p);}
+function prevalence(x,y,p){return p.model==="GFG"?(x*y+(1-x)):x*y+(1-x)*(1-y);}
+function selectFreq(freq,w){var mean=freq*w[0]+(1-freq)*w[1];return mean>0?freq*w[0]/mean:freq;}
+function mutate(freq,mu){return (1-mu)*freq+mu*(1-freq);}
+/* One host generation: host selection once; parasite selection k times (faster generations), mutation each. */
+function step(state,p){
+  var k=p.k||1,mu=p.mu==null?0.001:p.mu,i,f;
+  f=fitness(state.x,state.y,p);
+  state.x=clamp(mutate(selectFreq(state.x,f.wH),mu),0,1);
+  for(i=0;i<k;i++){f=fitness(state.x,state.y,p);state.y=clamp(mutate(selectFreq(state.y,f.wP),mu),0,1);}
+  state.gen++;return state;
+}
+function simulate(p,gens,x0,y0){
+  var state={x:x0==null?0.7:x0,y:y0==null?0.3:y0,gen:0};
+  var traj=[{gen:0,x:state.x,y:state.y,prev:prevalence(state.x,state.y,p)}];
+  for(var i=0;i<gens;i++){step(state,p);traj.push({gen:state.gen,x:state.x,y:state.y,prev:prevalence(state.x,state.y,p)});}
+  return{state:state,traj:traj};
+}
+/* Interior equilibrium of MA model is x*=y*=1/2 (symmetry). */
+function equilibriumMA(){return{x:0.5,y:0.5};}
+function findPeaks(values){
+  var peaks=[];for(var i=1;i<values.length-1;i++)if(values[i]>values[i-1]&&values[i]>=values[i+1])peaks.push(i);return peaks;
+}
+function analyse(traj){
+  var xs=traj.map(function(t){return t.x;}),ys=traj.map(function(t){return t.y;});
+  var tail=xs.slice(Math.floor(xs.length/2));
+  var amp=tail.length?Math.max.apply(null,tail)-Math.min.apply(null,tail):0;
+  var peaks=findPeaks(xs.slice(Math.floor(xs.length/4)));
+  var period=null;
+  if(peaks.length>=2){var diffs=[];for(var i=1;i<peaks.length;i++)diffs.push(peaks[i]-peaks[i-1]);
+    diffs.sort(function(a,b){return a-b;});period=diffs[Math.floor(diffs.length/2)];}
+  /* lag of y behind x maximising correlation (search 0..60) */
+  function corr(a,b){var n=Math.min(a.length,b.length);if(n<10)return 0;
+    var ma=0,mb=0,i;for(i=0;i<n;i++){ma+=a[i];mb+=b[i];}ma/=n;mb/=n;
+    var num=0,da=0,db=0;for(i=0;i<n;i++){num+=(a[i]-ma)*(b[i]-mb);da+=(a[i]-ma)*(a[i]-ma);db+=(b[i]-mb)*(b[i]-mb);}
+    return da>0&&db>0?num/Math.sqrt(da*db):0;}
+  var corrs=[];
+  for(var lag=0;lag<=60&&lag<xs.length-20;lag++)corrs.push(corr(xs.slice(0,xs.length-lag),ys.slice(lag)));
+  var bestCorr=corrs.length?Math.max.apply(null,corrs):0;
+  /* periodic signals alias (lag L and L+period correlate equally): take smallest near-optimal lag */
+  var bestLag=0;for(var li=0;li<corrs.length;li++){if(corrs[li]>=bestCorr-0.02){bestLag=li;break;}}
+  var meanX=xs.reduce(function(s,v){return s+v;},0)/xs.length;
+  var meanY=ys.reduce(function(s,v){return s+v;},0)/ys.length;
+  return{period:period,amplitude:amp,bestLag:bestLag,bestCorr:bestCorr,meanX:meanX,meanY:meanY,
+    finalX:xs[xs.length-1],finalY:ys[ys.length-1]};
+}
+
+/* ---------- UI ---------- */
+var $=function(id){return document.getElementById(id);};
+var state=null,traj=[],playing=false,timer=null;
+function params(){return{model:$("inModel").value,v:+$("inV").value,b:+$("inB").value,cH:+$("inCH").value,
+  cP:+$("inCP").value,mu:+$("inMu").value,k:+$("inK").value};}
+function syncLabels(){$("vV").textContent=(+$("inV").value).toFixed(2);$("vB").textContent=(+$("inB").value).toFixed(2);
+  $("vCH").textContent=(+$("inCH").value).toFixed(2);$("vCP").textContent=(+$("inCP").value).toFixed(2);
+  $("vMu").textContent=(+$("inMu").value).toFixed(3);$("vK").textContent=$("inK").value;
+  $("vX0").textContent=(+$("inX0").value).toFixed(2);$("vY0").textContent=(+$("inY0").value).toFixed(2);}
+function reset(){
+  var p=params();state={x:+$("inX0").value,y:+$("inY0").value,gen:0};
+  traj=[{gen:0,x:state.x,y:state.y,prev:prevalence(state.x,state.y,p)}];
+  /* pre-run so cycles are visible immediately */
+  advance(400);draw();
+}
+function advance(gens){var p=params();for(var i=0;i<gens;i++){step(state,p);
+  traj.push({gen:state.gen,x:state.x,y:state.y,prev:prevalence(state.x,state.y,p)});}
+  if(traj.length>4000)traj=traj.slice(traj.length-4000);}
+function ctxOf(id){try{var c=$(id);return c&&c.getContext?c.getContext("2d"):null;}catch(e){return null;}}
+function draw(){
+  if(!state)return;syncLabels();var p=params();
+  var gfg=p.model==="GFG";
+  $("legX").textContent=gfg?"寄主抗性 R 頻率 x":"寄主 H1 頻率 x";
+  $("legY").textContent=gfg?"寄生蟲毒力 V 頻率 y":"寄生蟲 P1 頻率 y";
+  $("matrixWrap").innerHTML=gfg
+    ?"<table><tr><th></th><th>毒力 V</th><th>無毒力 a</th></tr><tr><th>抗性 R</th><td>感染</td><td>免疫</td></tr><tr><th>感病 r</th><td>感染</td><td>感染</td></tr></table>"
+    :"<table><tr><th></th><th>P1</th><th>P2</th></tr><tr><th>H1</th><td>感染</td><td>—</td></tr><tr><th>H2</th><td>—</td><td>感染</td></tr></table>";
+  $("modelNote").textContent=gfg
+    ?"GFG：抗性寄主只被毒力寄生蟲感染，但抗性與毒力各有代價（cH、cP）。代價夠大時多型性可能喪失或停在內部平衡。"
+    :"MA：寄生蟲只感染基因型匹配的寄主。常見寄主被追蹤、稀有寄主占便宜——負頻率依賴選擇。內部平衡在 x*=y*=0.5。";
+  var prev=prevalence(state.x,state.y,p),an=analyse(traj);
+  $("genLabel").textContent="第 "+state.gen+" 代";
+  $("stX").textContent=state.x.toFixed(3);$("stY").textContent=state.y.toFixed(3);
+  $("stPrev").textContent=prev.toFixed(3);
+  $("stPeriod").textContent=an.period==null?"—":an.period;
+  $("stAmp").textContent=an.amplitude.toFixed(3);
+  $("stLag").textContent=an.bestLag+" (r="+an.bestCorr.toFixed(2)+")";
+  $("verdict").innerHTML=an.amplitude>0.15&&an.period
+    ?"👑 <b>Red Queen 循環進行中（示意）：</b>寄主基因型以約 "+an.period+" 代為週期起落，寄生蟲落後約 "+an.bestLag+" 代追趕——誰也無法固定下來，多型性被選擇本身維持。"
+    :(an.amplitude<=0.03?"⚖️ 軌道已接近平衡／固定：振幅很小。降低代價或突變、或切換架構，看看循環能否重燃。"
+    :"🌀 過渡動態中：繼續演化觀察振幅與週期是否穩定。");
+  /* time series */
+  var ctx=ctxOf("cvTime");
+  if(ctx){var W=640,H=420,pad=42;ctx.clearRect(0,0,W,H);
+    ctx.strokeStyle="#3d2a47";for(var gy=0;gy<=4;gy++){var y=pad+(H-2*pad)*gy/4;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(W-pad,y);ctx.stroke();
+      ctx.fillStyle="#c2a8c9";ctx.font="12px system-ui";ctx.textAlign="right";ctx.fillText((1-gy/4).toFixed(2),pad-6,y+4);}
+    var view=traj.slice(-600),n=view.length;
+    [["x","#ff5c8a"],["y","#4cc2ff"],["prev","#5fd68b"]].forEach(function(series){
+      ctx.beginPath();view.forEach(function(t,i){var xx=pad+(W-2*pad)*(n===1?0:i/(n-1)),yy=pad+(H-2*pad)*(1-t[series[0]]);
+        i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);});
+      ctx.strokeStyle=series[1];ctx.lineWidth=2.4;ctx.stroke();});
+    ctx.fillStyle="#c2a8c9";ctx.textAlign="center";ctx.fillText("寄主世代 →（最近 "+n+" 代）",W/2,H-10);}
+  /* phase portrait */
+  var c2=ctxOf("cvPhase");
+  if(c2){var W2=440,H2=420,pad2=42;c2.clearRect(0,0,W2,H2);
+    c2.strokeStyle="#3d2a47";c2.strokeRect(pad2,pad2,W2-2*pad2,H2-2*pad2);
+    c2.beginPath();c2.setLineDash([5,5]);
+    c2.moveTo(pad2+(W2-2*pad2)/2,pad2);c2.lineTo(pad2+(W2-2*pad2)/2,H2-pad2);
+    c2.moveTo(pad2,pad2+(H2-2*pad2)/2);c2.lineTo(W2-pad2,pad2+(H2-2*pad2)/2);c2.stroke();c2.setLineDash([]);
+    var view2=traj.slice(-800);
+    c2.beginPath();view2.forEach(function(t,i){var xx=pad2+(W2-2*pad2)*t.x,yy=pad2+(H2-2*pad2)*(1-t.y);
+      i?c2.lineTo(xx,yy):c2.moveTo(xx,yy);});
+    c2.strokeStyle="rgba(255,92,138,.75)";c2.lineWidth=2;c2.stroke();
+    c2.beginPath();c2.arc(pad2+(W2-2*pad2)*state.x,pad2+(H2-2*pad2)*(1-state.y),6,0,Math.PI*2);c2.fillStyle="#ffc454";c2.fill();
+    c2.fillStyle="#c2a8c9";c2.font="12px system-ui";c2.textAlign="center";
+    c2.fillText("寄主 x →",W2/2,H2-12);c2.save();c2.translate(14,H2/2);c2.rotate(-Math.PI/2);c2.fillText("寄生蟲 y →",0,0);c2.restore();}
+}
+function setPlaying(on){playing=on;$("btnPlay").textContent=on?"⏸ 暫停":"▶ 演化";
+  if(timer){clearInterval(timer);timer=null;}
+  if(on)timer=setInterval(function(){advance(4);draw();},90);}
+["inModel","inX0","inY0"].forEach(function(id){$(id).addEventListener("change",function(){setPlaying(false);reset();});});
+["inV","inB","inCH","inCP","inMu","inK"].forEach(function(id){$(id).addEventListener("input",draw);});
+$("btnPlay").addEventListener("click",function(){setPlaying(!playing);});
+$("btnStep").addEventListener("click",function(){advance(50);draw();});
+$("btnReset").addEventListener("click",function(){setPlaying(false);reset();});
+reset();
+window.__app={clamp:clamp,fitnessMA:fitnessMA,fitnessGFG:fitnessGFG,fitness:fitness,prevalence:prevalence,
+ selectFreq:selectFreq,mutate:mutate,step:step,simulate:simulate,equilibriumMA:equilibriumMA,
+ findPeaks:findPeaks,analyse:analyse,getState:function(){return state;},getTraj:function(){return traj;},reset:reset,draw:draw};
+</script>
+</body>
+</html>
